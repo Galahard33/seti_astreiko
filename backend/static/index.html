@@ -1,0 +1,179 @@
+<!-- backend/static/index.html -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏭 Производственный диспетчер</title>
+
+    <!-- Chart.js: сначала локальная копия, при её отсутствии — CDN -->
+    <script src="/libs/chart.min.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            var s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+            document.head.appendChild(s);
+        }
+    </script>
+
+    <!-- Наши стили -->
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- Шапка -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <span class="logo-icon">🏭</span>
+                <h1>Производственный диспетчер</h1>
+            </div>
+            <div class="header-status">
+                <span class="status-indicator" id="connectionStatus">
+                    <span class="dot offline"></span>
+                    Отключено
+                </span>
+                <span class="motor-count" id="motorCount">Оборудования: 0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="main-content">
+        <!-- Статистика -->
+        <section class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <span class="stat-label">Всего оборудования</span>
+                <span class="stat-value" id="totalMotors">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">🟢 Работают</span>
+                <span class="stat-value success" id="runningMotors">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">🟡 Остановлены</span>
+                <span class="stat-value warning" id="stoppedMotors">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">🔴 Ошибка</span>
+                <span class="stat-value danger" id="errorMotors">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">🔧 Обслуживание</span>
+                <span class="stat-value" id="maintenanceMotors">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">🚨 Аварии</span>
+                <span class="stat-value danger" id="criticalEvents">0</span>
+            </div>
+        </section>
+
+        <!-- Фильтры -->
+<section class="filters">
+    <div class="filter-group">
+        <label for="filterWorkshop">🏭 Цех:</label>
+        <select id="filterWorkshop" class="filter-select">
+            <option value="all">Все цеха</option>
+            <option value="Цех №1">Цех №1</option>
+            <option value="Цех №2">Цех №2</option>
+            <option value="Цех №3">Цех №3</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label for="filterLine">📋 Линия:</label>
+        <select id="filterLine" class="filter-select">
+            <option value="all">Все линии</option>
+            <option value="Линия A">Линия A</option>
+            <option value="Линия B">Линия B</option>
+            <option value="Линия C">Линия C</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label for="filterType">🔧 Тип:</label>  <!-- <-- ДОБАВЛЕНО -->
+        <select id="filterType" class="filter-select">
+            <option value="all">Все типы</option>
+            <option value="motor">🔧 Двигатели</option>
+            <option value="furnace">🔥 Печи</option>
+            <option value="compressor">🌀 Компрессоры</option>
+            <option value="conveyor">📦 Конвейеры</option>
+            <option value="pump">💧 Насосы</option>
+            <option value="generator">💡 Генераторы</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label for="filterStatus">📊 Статус:</label>
+        <select id="filterStatus" class="filter-select">
+            <option value="all">Все</option>
+            <option value="running">🟢 Работают</option>
+            <option value="stopped">🟡 Остановлены</option>
+            <option value="error">🔴 Ошибка</option>
+            <option value="maintenance">🔧 Обслуживание</option>
+        </select>
+    </div>
+    <button class="btn btn-primary" id="refreshBtn">🔄 Обновить</button>
+</section>
+
+        <!-- Графики и двигатели -->
+        <section class="dashboard">
+            <!-- График -->
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h3>📊 Мониторинг оборудования</h3>
+                    <div class="chart-controls" id="chartControls">
+                        <button class="btn btn-sm btn-outline active" data-motor="all">Все</button>
+                    </div>
+                </div>
+                <canvas id="motorChart"></canvas>
+            </div>
+
+            <!-- Список двигателей -->
+            <div class="motors-grid" id="motorsGrid">
+                <!-- Двигатели будут добавлены динамически -->
+            </div>
+        </section>
+
+        <!-- Журнал событий -->
+        <section class="events-section">
+            <div class="events-header">
+                <h3>📋 Журнал событий</h3>
+                <div class="events-controls">
+                    <button class="btn btn-sm btn-outline" id="clearEventsBtn">🧹 Очистить</button>
+                    <button class="btn btn-sm btn-outline" id="exportEventsBtn">📥 Экспорт</button>
+                </div>
+            </div>
+            <div class="events-table-wrapper">
+                <table class="events-table">
+                    <thead>
+                        <tr>
+                            <th>Время</th>
+                            <th>Оборудование</th>
+                            <th>Тип</th>
+                            <th>Сообщение</th>
+                            <th>Важность</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody id="eventsBody">
+                        <tr><td colspan="6" style="text-align: center; color: #888;">Нет событий</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Уведомления о командах -->
+    <div class="toast" id="commandToast"></div>
+
+    <!-- Подвал -->
+    <footer class="footer">
+        <span>© 2026 Производственный диспетчер v2.0</span>
+        <span id="lastUpdate">Обновлено: --</span>
+    </footer>
+
+    <!-- Наши скрипты -->
+    <script src="/js/websocket.js"></script>
+    <script src="/js/charts.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <script src="/js/controls.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>
